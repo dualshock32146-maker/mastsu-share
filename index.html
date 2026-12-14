@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101317">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>マスツー Ride Together</title>
+<style>
+  :root{
+    --bg:#101317; --panel:#181c22; --panel2:#20252d; --line:#2c323b;
+    --text:#eef1f5; --sub:#9aa3af; --accent:#2fd47c; --blue:#3d8bff; --warn:#ffc83d; --danger:#ff4d4d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+  #map{position:fixed;inset:0}
+  button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+  input{font:inherit}
+
+  #topbar{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;
+    display:flex;gap:8px;align-items:center;pointer-events:none;z-index:5}
+  #topbar>*{pointer-events:auto}
+  #groupName{flex:1;min-width:0;background:rgba(24,28,34,.92);backdrop-filter:blur(8px);
+    padding:10px 14px;border-radius:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .iconbtn{background:rgba(24,28,34,.92);backdrop-filter:blur(8px);width:44px;height:44px;border-radius:14px;
+    display:grid;place-items:center;font-size:20px;flex:none}
+  .iconbtn.on{background:var(--accent);color:#06110a}
+
+  /* 他メンバーのステータス通知バナー */
+  #banner{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);z-index:8;
+    background:var(--warn);color:#1b1400;border-radius:14px;padding:12px 14px;display:none;gap:12px;align-items:center;
+    box-shadow:0 6px 20px rgba(0,0,0,.45)}
+  #banner.show{display:flex;animation:drop .25s ease-out}
+  #banner.sos{background:var(--danger);color:#fff}
+  #banner .ic{font-size:26px}
+  #banner .t1{font-weight:800;font-size:16px}
+  #banner .t2{font-size:13px;font-weight:700;opacity:.85}
+  #banner .x{margin-left:auto;font-size:20px;font-weight:800;padding:4px 8px}
+  @keyframes drop{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
+
+  #fab{position:fixed;right:10px;display:flex;flex-direction:column;gap:8px;z-index:5;transition:bottom .25s}
+
+  /* ボトムシート */
+  #sheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-radius:18px 18px 0 0;
+    box-shadow:0 -6px 24px rgba(0,0,0,.4);z-index:6;padding:4px 12px calc(env(safe-area-inset-bottom) + 10px);
+    max-height:70vh;display:flex;flex-direction:column}
+  #grab{width:100%;padding:6px 0 8px;display:grid;place-items:center}
+  #grab span{width:42px;height:5px;border-radius:3px;background:var(--line)}
+  #summary{display:flex;align-items:center;gap:10px}
+  #summary .txt{flex:1;min-width:0}
+  #sumMain{font-size:20px;font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sumSub{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .round{width:46px;height:46px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font-size:20px;flex:none}
+  .round.blue{background:var(--blue);color:#fff}
+  #expand{display:none;flex-direction:column;min-height:0;margin-top:10px}
+  #sheet.open #expand{display:flex}
+  .sec{font-size:12px;color:var(--sub);font-weight:700;margin:4px 2px 6px;display:flex;justify-content:space-between;align-items:center}
+  .sec button{color:var(--blue);font-weight:700;font-size:13px}
+  #rideBox{background:var(--panel2);border-radius:12px;padding:6px 12px}
+  .stop{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+  .stop:first-child{border-top:0}
+  .stop .no{width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;flex:none}
+  .stop .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stop .rm{color:var(--sub);font-size:18px;padding:0 6px}
+  .chips{display:flex;gap:8px;margin:10px 0;overflow-x:auto;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .pill{background:var(--panel2);border:1px solid var(--line);font-weight:700;padding:9px 12px;border-radius:10px;white-space:nowrap;font-size:14px}
+  .pill.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  #list{overflow-y:auto;min-height:0}
+  .row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--line)}
+  .row:first-child{border-top:0}
+  .dot{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;
+    font-size:15px;border:2px solid rgba(255,255,255,.85);position:relative}
+  .dot .bd{position:absolute;right:-6px;bottom:-6px;font-size:14px;background:var(--panel);border-radius:50%;width:20px;height:20px;display:grid;place-items:center}
+  .row .main{flex:1;min-width:0}
+  .row .nm{font-weight:700}
+  .row .st{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .st .ahead{color:var(--accent);font-weight:700}
+  .row .st .behind{color:var(--warn);font-weight:700}
+  .row .st .sts{color:var(--warn);font-weight:700}
+  .row .st .sos{color:var(--danger);font-weight:800}
+  .row.stale{opacity:.5}
+  .act{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:17px;flex:none}
+  .act:disabled{opacity:.25}
+
+  /* マーカー */
+  .pin{display:flex;flex-direction:column;align-items:center;transform:translateY(50%)}
+  .pin .c{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;
+    border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);font-size:15px;position:relative}
+  .pin.me .c{box-shadow:0 0 0 6px rgba(61,139,255,.35),0 2px 8px rgba(0,0,0,.45)}
+  .pin .arrow{position:absolute;top:-11px;left:50%;width:0;height:0;margin-left:-6px;
+    border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:9px solid #fff;transform-origin:6px 28px}
+  .pin .bd{position:absolute;right:-9px;bottom:-7px;font-size:14px;background:#fff;border-radius:50%;width:20px;height:20px;
+    display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+  .pin .lb{margin-top:3px;background:rgba(16,19,23,.88);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;white-space:nowrap}
+  .pin .lb.st{background:var(--warn);color:#1b1400}
+  .pin .lb.sos{background:var(--danger)}
+  .pin.stale{opacity:.45;filter:grayscale(.6)}
+  .goal{font-size:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));transform:translate(8px,4px)}
+  .snum{width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;border:2px solid #fff;font-weight:800;font-size:12px;
+    display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translateY(50%)}
+  .sdot{width:14px;height:14px;border-radius:50%;background:#fff;border:4px solid var(--blue);transform:translateY(50%)}
+
+  /* モーダル */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;align-items:flex-end;justify-content:center}
+  .modal.show{display:flex}
+  .card{background:var(--panel);width:100%;max-width:520px;border-radius:20px 20px 0 0;
+    padding:20px 18px calc(env(safe-area-inset-bottom) + 18px);max-height:90vh;overflow-y:auto}
+  .card h2{margin:0 0 4px;font-size:20px;display:flex;align-items:center;justify-content:space-between}
+  .card h2 .close{font-size:22px;color:var(--sub);padding:0 4px}
+  .card p.sub{margin:0 0 16px;color:var(--sub);font-size:13px;line-height:1.6}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:6px;font-weight:700}
+  .field input{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:13px 14px;font-size:16px;outline:none}
+  .field input:focus{border-color:var(--blue)}
+  .colors{display:flex;gap:10px;flex-wrap:wrap}
+  .colors button{width:38px;height:38px;border-radius:50%;border:3px solid transparent}
+  .colors button.sel{border-color:#fff;box-shadow:0 0 0 2px var(--blue)}
+  .big{width:100%;padding:15px;border-radius:14px;background:var(--blue);color:#fff;font-weight:800;font-size:16px}
+  .big.sub2{background:var(--panel2);color:var(--text);margin-top:8px}
+  .big:disabled{opacity:.5}
+  .results button{display:block;width:100%;text-align:left;background:var(--panel2);border-radius:12px;padding:12px 14px;margin-bottom:8px;font-size:14px;line-height:1.4}
+  .results button small{color:var(--sub);display:block}
+  .opt{display:flex;align-items:center;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--line)}
+  .switch{width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+  .switch.on{background:var(--accent)}
+  .switch.on::after{left:23px}
+  .linkbtn{color:var(--sub);text-decoration:underline;font-size:13px;padding:12px 0 0;width:100%}
+
+  /* ステータス送信 */
+  .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sgrid button{background:var(--panel2);border-radius:14px;padding:16px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:14px}
+  .sgrid button .e{font-size:28px}
+  .sgrid button.cur{outline:2px solid var(--warn)}
+  .sgrid .help{grid-column:1 / -1;background:#3a1616;color:#ffb3b3}
+  .sgrid .resume{grid-column:1 / -1;background:var(--accent);color:#06110a}
+
+  /* メンバーカード */
+  .mhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .mhead .nm{font-size:20px;font-weight:800}
+  .mhead .rel{font-size:13px;color:var(--sub)}
+  .info{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
+  .info .i{width:22px;text-align:center;flex:none}
+  .info small{color:var(--sub);display:block}
+  .btn2{display:flex;gap:10px;margin-top:14px}
+  .btn2 a,.btn2 button{flex:1;text-align:center;padding:13px;border-radius:24px;background:var(--blue);color:#fff;font-weight:800;text-decoration:none;font-size:15px}
+  .btn2 .dis{opacity:.35;pointer-events:none}
+
+  #pickBanner{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 62px);z-index:7;
+    background:var(--blue);color:#fff;font-weight:800;padding:10px 14px;border-radius:12px;display:none;gap:10px;align-items:center;
+    box-shadow:0 4px 14px rgba(0,0,0,.4);white-space:nowrap}
+  #pickBanner.show{display:flex}
+  #pickBanner button{background:rgba(0,0,0,.2);padding:4px 10px;border-radius:8px;font-weight:800}
+  #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 150px);transform:translateX(-50%) translateY(10px);
+    background:#000d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;
+    transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #fatal{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;padding:40px 24px;line-height:1.7}
+  #fatal.show{display:block}
+  #fatal code{background:var(--panel2);padding:2px 6px;border-radius:6px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div id="topbar">
+  <div id="groupName">マスツー</div>
+  <button class="iconbtn" id="btnWake" title="画面をつけたままにする">☀︎</button>
+  <button class="iconbtn" id="btnInvite" title="招待">＋👤</button>
+  <button class="iconbtn" id="btnSettings" title="設定">⚙︎</button>
+</div>
+
+<div id="banner"><div class="ic" id="bnIc"></div><div><div class="t1" id="bnT1"></div><div class="t2" id="bnT2"></div></div><button class="x" id="bnX">×</button></div>
+<div id="pickBanner"><span id="pickText">地図をタップして指定</span><button id="btnPickCancel">やめる</button></div>
+
+<div id="fab">
+  <button class="iconbtn" id="btnFitAll" title="全体を表示">⤢</button>
+  <button class="iconbtn" id="btnMe" title="自分の位置">◎</button>
+</div>
+
+<div id="sheet">
+  <button id="grab" aria-label="開く"><span></span></button>
+  <div id="summary">
+    <div class="txt"><div id="sumMain">目的地が未設定</div><div id="sumSub">メンバー一覧から目的地を設定</div></div>
+    <button class="round" id="btnMembers" title="メンバー">👥</button>
+    <button class="round" id="btnStatus" title="状況を送る">📣</button>
+    <button class="round blue" id="btnNav" title="Googleマップでナビ">➤</button>
+  </div>
+  <div id="expand">
+    <div class="sec"><span>ルート</span><button id="btnEditRide">編集</button></div>
+    <div id="rideBox"></div>
+    <div class="sec" style="margin-top:12px"><span id="memCount">メンバー</span></div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<!-- 参加 / 作成 -->
+<div class="modal" id="joinModal">
+  <div class="card">
+    <h2 id="joinTitle">グループライドを作成</h2>
+    <p class="sub" id="joinSub">共通のルートを走りながら、お互いの位置を地図で確認し、状況をワンタップで伝え合えます。</p>
+    <div class="field" id="fGroupName"><label>ライド名</label><input type="text" id="inGroupName" maxlength="30" placeholder="例：12/20 箱根マスツー"></div>
+    <div class="field"><label>あなたの名前</label><input type="text" id="inName" maxlength="12" placeholder="例：たろう"></div>
+    <div class="field"><label>電話番号（任意・メンバーが「電話」ボタンでかけられます）</label><input type="tel" id="inPhone" maxlength="15" placeholder="090-1234-5678"></div>
+    <div class="field"><label>マーカーの色</label><div class="colors" id="colorPick"></div></div>
+    <button class="big" id="btnJoin">作成して開始</button>
+    <p class="sub" style="margin:14px 0 0">参加中は、あなたの現在地と状況がこのライドのメンバーに共有されます。</p>
+  </div>
+</div>
+
+<!-- ルート編集 -->
+<div class="modal" id="rideModal">
+  <div class="card">
+    <h2>ルートを編集 <button class="close" data-close="rideModal">×</button></h2>
+    <p class="sub">目的地と経由地は全員共通です。変更するとメンバー全員のルートが切り替わります。</p>
+    <div id="rideEdit"></div>
+    <div class="chips">
+      <button class="pill primary" id="btnAddDest">🏁 目的地を設定</button>
+      <button class="pill" id="btnAddStop">＋ 経由地を追加</button>
+      <button class="pill" id="btnFromHere">↻ 現在地から引き直す</button>
+    </div>
+    <div class="opt"><span>有料道路を使わない</span><button class="switch" id="swTolls"></button></div>
+    <div class="opt"><span>高速道路を使わない</span><button class="switch" id="swHighways"></button></div>
+    <button class="linkbtn" id="btnClearRide">ルートを削除</button>
+  </div>
+</div>
+
+<!-- 場所検索 -->
+<div class="modal" id="searchModal">
+  <div class="card">
+    <h2><span id="searchTitle">目的地を検索</span> <button class="close" data-close="searchModal">×</button></h2>
+    <div class="field" style="margin-top:12px"><input type="search" id="inSearch" placeholder="例：道の駅 富士吉田、芦ノ湖スカイライン" enterkeyhint="search"></div>
+    <div class="results" id="results"></div>
+    <button class="big sub2" id="btnPickOnMap">🗺 地図をタップして指定</button>
+  </div>
+</div>
+
+<!-- ステータス送信 -->
+<div class="modal" id="statusModal">
+  <div class="card">
+    <h2>状況を送る <button class="close" data-close="statusModal">×</button></h2>
+    <p class="sub">メンバー全員の画面に通知が出ます。</p>
+    <div class="sgrid" id="sgrid"></div>
+  </div>
+</div>
+
+<!-- メンバーカード -->
+<div class="modal" id="memberModal">
+  <div class="card" id="memberCard"></div>
+</div>
+
+<!-- 設定 -->
+<div class="modal" id="settingsModal">
+  <div class="card">
+    <h2>設定 <button class="close" data-close="settingsModal">×</button></h2>
+    <div class="opt" style="margin-bottom:14px"><span>位置の共有を一時停止</span><button class="switch" id="swPause"></button></div>
+    <div class="field"><label>名前</label><input type="text" id="inRename" maxlength="12"></div>
+    <div class="field"><label>電話番号（任意）</label><input type="tel" id="inPhone2" maxlength="15"></div>
+    <div class="field"><label>マーカーの色</label><div class="colors" id="colorPick2"></div></div>
+    <button class="big" id="btnSaveSettings">保存</button>
+    <button class="big sub2" id="btnLeave" style="color:var(--danger)">ライドから抜ける</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="fatal"></div>
+
+<script type="module">
+/* ============================================================
+   設定：ここに自分のキーを入れる（README.md の手順を参照）
+   ============================================================ */
+const CONFIG = {
+  GOOGLE_MAPS_API_KEY: "YOUR_GOOGLE_MAPS_API_KEY",
+  GOOGLE_MAP_ID: "DEMO_MAP_ID",
+  FIREBASE: {
+    apiKey: "YOUR_FIREBASE_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    databaseURL: "https://YOUR_PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "YOUR_PROJECT",
+    appId: "YOUR_APP_ID"
+  }
+};
+
+/* 動作パラメータ */
+const POS_WRITE_MIN_MS = 5000;     // 位置送信の最短間隔
+const POS_WRITE_MIN_M  = 20;       // これ以上動いたら送信
+const HEARTBEAT_MS     = 30000;    // 停車中も生存確認として送信
+const STALE_MS         = 2 * 60e3; // 更新がこれ以上ないと薄く表示
+const OFF_ROUTE_M      = 400;      // ルートからこれ以上離れたら「ルート外」
+const ARRIVE_M         = 150;      // 到着判定
+const STATUS_CLEAR_M   = 500;      // 休憩などはこれ以上走り出したら自動で解除
+const MAX_STOPS        = 8;        // 経由地の上限（Googleマップに渡せる数に合わせる）
+const COLORS = ["#ff4d4f","#2f8cff","#2fd47c","#ffb020","#b45cff","#ff6ec7","#14c8d8","#8a8f98"];
+const STATUSES = {
+  toilet: { e: "🚻", label: "トイレ休憩" },
+  fuel:   { e: "⛽", label: "給油" },
+  food:   { e: "🍴", label: "食事休憩" },
+  rest:   { e: "☕", label: "小休憩" },
+  help:   { e: "🆘", label: "助けて！", sos: true }
+};
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, set, update, get, remove, onValue, onDisconnect, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ---------- 小物 ---------- */
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("mts:"+k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("mts:"+k, JSON.stringify(v)); }catch{} }
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg, ms = 2600){ const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms); }
+function fatal(html){ const f = $("fatal"); f.innerHTML = html; f.classList.add("show"); }
+function randomId(n = 12){ const a = "abcdefghijkmnpqrstuvwxyz23456789"; const r = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(r, x => a[x % a.length]).join(""); }
+function distM(a, b){ const R = 6371000, k = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * k, dLng = (b.lng - a.lng) * k;
+  const s = Math.sin(dLat/2)**2 + Math.cos(a.lat*k) * Math.cos(b.lat*k) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(s)); }
+const fmtKm  = (m) => m < 1000 ? `${Math.round(m/10)*10}m` : `${(m/1000).toFixed(m < 10000 ? 1 : 0)}km`;
+const fmtDur = (s) => { const m = Math.max(1, Math.round(s/60)); return m < 60 ? `${m}分` : `${Math.floor(m/60)}時間${m%60 ? (m%60)+"分" : ""}`; };
+function fmtAgo(ms){ if (ms < 20e3) return "たった今"; if (ms < 60e3) return `${Math.round(ms/1e3)}秒前`;
+  if (ms < 3600e3) return `${Math.round(ms/60e3)}分前`; return `${Math.round(ms/3600e3)}時間前`; }
+const clock = (sec) => { const d = new Date(Date.now() + sec*1000); return `${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`; };
+const initial = (n) => (n || "?").trim().slice(0, 1).toUpperCase();
+const ll = (p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+
+/* ---------- 設定チェック ---------- */
+if (CONFIG.GOOGLE_MAPS_API_KEY.startsWith("YOUR_") || CONFIG.FIREBASE.apiKey.startsWith("YOUR_")) {
+  fatal(`<h2>セットアップが必要です</h2><p><code>index.html</code> の先頭近くにある <code>CONFIG</code> に、
+  GoogleマップのAPIキーとFirebaseの設定を入れてください。手順は README.md にあります。</p>`);
+  throw new Error("CONFIG not set");
+}
+
+/* ---------- 状態 ---------- */
+let db, uid, gid, memberRef, serverOffset = 0;
+let me = { name: store.get("name", ""), phone: store.get("phone", ""),
+           color: store.get("color", COLORS[Math.floor(Math.random() * COLORS.length)]) };
+let paused = false;
+let group = { meta: {}, ride: null, members: {} };
+let myPos = null, lastWrite = { at: 0, pos: null };
+let map, AdvMarker, geocoder, encoding;
+const markers = new Map(), stopMarkers = [];
+let routeLine = null, routeCasing = null, goalMarker = null, startMarker = null;
+let path = null;               // { key, pts, cum, total } 共通ルート
+let centeredOnce = false, follow = "me", pick = null, searchTarget = "dest", routing = false;
+let wakeLock = null, wakeWanted = false;
+const seenStatus = new Map();  // uid -> 通知済みのステータス時刻
+let firstSnapshot = true, openMemberId = null;
+const now = () => Date.now() + serverOffset;
+
+/* ---------- 共通ルート上の位置計算 ---------- */
+function preparePath(){
+  const poly = group.ride?.route?.poly;
+  if (!poly) { path = null; return; }
+  if (path && path.key === poly) return;
+  const pts = encoding.decodePath(poly).map(p => ({ lat: p.lat(), lng: p.lng() }));
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i-1] + distM(pts[i-1], pts[i]));
+  path = { key: poly, pts, cum, total: cum[cum.length - 1] || 1 };
+}
+// 点をルートに投影 → { along: スタートからの道のり, off: ルートからの距離 }
+function project(p){
+  if (!path || p?.lat == null) return null;
+  const kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
+  let best = { off: Infinity, along: 0 };
+  const { pts, cum } = path;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = (pts[i].lng - p.lng) * kx,   ay = (pts[i].lat - p.lat) * ky;
+    const bx = (pts[i+1].lng - p.lng) * kx, by = (pts[i+1].lat - p.lat) * ky;
+    const dx = bx - ax, dy = by - ay, L2 = dx*dx + dy*dy;
+    const t = L2 ? Math.min(1, Math.max(0, -(ax*dx + ay*dy) / L2)) : 0;
+    const d = Math.hypot(ax + t*dx, ay + t*dy);
+    if (d < best.off) best = { off: d, along: cum[i] + t * (cum[i+1] - cum[i]) };
+  }
+  return best;
+}
+function onRoute(pr){ return pr && pr.off <= OFF_ROUTE_M; }
+// 自分から見た相手の前後関係
+function relText(id){
+  const m = group.members[id], mine = group.members[uid];
+  if (!m || m.lat == null) return { html: "位置を取得中", plain: "" };
+  if (id === uid) return { html: "あなた", plain: "" };
+  const a = project(m), b = project(mine);
+  if (onRoute(a) && onRoute(b)) {
+    const d = a.along - b.along;
+    if (Math.abs(d) < 60) return { html: `<span class="ahead">すぐ近く</span>`, plain: "すぐ近く" };
+    return d > 0 ? { html: `<span class="ahead">${fmtKm(d)} 前</span>`, plain: `${fmtKm(d)} 前` }
+                 : { html: `<span class="behind">${fmtKm(-d)} 後ろ</span>`, plain: `${fmtKm(-d)} 後ろ` };
+  }
+  if (path && a && !onRoute(a)) return { html: `ルート外・直線 ${mine?.lat != null ? fmtKm(distM(mine, m)) : "-"}`, plain: "ルート外" };
+  if (mine?.lat == null) return { html: "", plain: "" };
+  return { html: `直線 ${fmtKm(distM(mine, m))}`, plain: `直線 ${fmtKm(distM(mine, m))}` };
+}
+
+/* ---------- Google Maps ---------- */
+function loadMaps(){
+  return new Promise((resolve, reject) => {
+    window.__mapsReady = resolve;
+    window.gm_authFailure = () => fatal(`<h2>Googleマップのキーが使えません</h2><p>APIキー、有効化したAPI、
+      ウェブサイトの制限（このページのURL）を確認してください。</p>`);
+    const s = document.createElement("script");
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(CONFIG.GOOGLE_MAPS_API_KEY)}`
+          + `&v=weekly&language=ja&region=JP&loading=async&callback=__mapsReady`;
+    s.async = true; s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+async function initMap(){
+  await loadMaps();
+  const { Map } = await google.maps.importLibrary("maps");
+  ({ AdvancedMarkerElement: AdvMarker } = await google.maps.importLibrary("marker"));
+  ({ encoding } = await google.maps.importLibrary("geometry"));
+  const { Geocoder } = await google.maps.importLibrary("geocoding");
+  geocoder = new Geocoder();
+  map = new Map($("map"), {
+    center: { lat: 35.681, lng: 139.767 }, zoom: 9, mapId: CONFIG.GOOGLE_MAP_ID,
+    disableDefaultUI: true, gestureHandling: "greedy", clickableIcons: false, colorScheme: "DARK"
+  });
+  map.addListener("dragstart", () => { follow = null; });
+  map.addListener("click", (e) => { if (pick) onMapPick(e.latLng); });
+}
+
+/* ---------- Firebase ---------- */
+async function initFirebase(){
+  const app = initializeApp(CONFIG.FIREBASE);
+  db = getDatabase(app);
+  const auth = getAuth(app);
+  uid = await new Promise((resolve, reject) => {
+    onAuthStateChanged(auth, (u) => { if (u) resolve(u.uid); });
+    signInAnonymously(auth).catch(reject);
+  });
+  onValue(ref(db, ".info/serverTimeOffset"), s => { serverOffset = s.val() || 0; });
+}
+
+/* ---------- 参加フロー ---------- */
+function buildColorPicker(el, cur, onPick){
+  el.innerHTML = "";
+  COLORS.forEach(c => {
+    const b = document.createElement("button");
+    b.style.background = c; if (c === cur) b.classList.add("sel");
+    b.onclick = () => { el.querySelectorAll("button").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); onPick(c); };
+    el.appendChild(b);
+  });
+}
+async function showJoin(){
+  gid = new URLSearchParams(location.search).get("g");
+  let tmpColor = me.color;
+  buildColorPicker($("colorPick"), me.color, c => tmpColor = c);
+  $("inName").value = me.name; $("inPhone").value = me.phone;
+
+  if (gid) {
+    const snap = await get(ref(db, `groups/${gid}/meta`));
+    if (!snap.exists()) { fatal(`<h2>ライドが見つかりません</h2><p>招待リンクが正しいか確認してください。</p>
+      <p><a href="${location.pathname}" style="color:var(--blue)">新しくライドを作る</a></p>`); return; }
+    const mine = await get(ref(db, `groups/${gid}/members/${uid}`));
+    if (mine.exists() && me.name) { await enterGroup(); return; }   // 参加済みならそのまま
+    $("joinTitle").textContent = `「${snap.val().name}」に参加`;
+    $("joinSub").textContent = "名前と色を決めたら参加できます。";
+    $("fGroupName").style.display = "none";
+    $("btnJoin").textContent = "参加する";
+  }
+  $("joinModal").classList.add("show");
+
+  $("btnJoin").onclick = async () => {
+    const name = $("inName").value.trim();
+    if (!name) { toast("名前を入れてください"); return; }
+    $("btnJoin").disabled = true;
+    me = { name, phone: $("inPhone").value.trim(), color: tmpColor };
+    store.set("name", me.name); store.set("phone", me.phone); store.set("color", me.color);
+    try {
+      const creating = !gid;
+      if (creating) {
+        gid = randomId();
+        await set(ref(db, `groups/${gid}/meta`), { name: $("inGroupName").value.trim() || "マスツー",
+          createdAt: serverTimestamp(), createdBy: uid });
+        history.replaceState(null, "", `${location.pathname}?g=${gid}`);
+      }
+      $("joinModal").classList.remove("show");
+      await enterGroup();
+      if (creating) { toast("まず目的地を設定しましょう", 3500); setTimeout(() => openRideEditor(), 800); }
+    } catch (e) { console.error(e); toast("接続に失敗しました"); $("btnJoin").disabled = false; }
+  };
+}
+async function enterGroup(){
+  memberRef = ref(db, `groups/${gid}/members/${uid}`);
+  await update(memberRef, { name: me.name, phone: me.phone || null, color: me.color, online: true, joinedAt: serverTimestamp() });
+  onValue(ref(db, ".info/connected"), async (s) => {
+    if (s.val() !== true || !memberRef) return;
+    await onDisconnect(memberRef).update({ online: false });
+    if (!paused) update(memberRef, { online: true });
+  });
+  onValue(ref(db, `groups/${gid}`), (snap) => {
+    const v = snap.val() || {};
+    group = { meta: v.meta || {}, ride: v.ride || null, members: v.members || {} };
+    if (myPos && group.members[uid]) Object.assign(group.members[uid], myPos);
+    preparePath();
+    checkStatusNotifications();
+    render();
+    firstSnapshot = false;
+  });
+  startGeo();
+  setInterval(render, 15e3);
+}
+
+/* ---------- 位置情報 ---------- */
+function startGeo(){
+  if (!("geolocation" in navigator)) { toast("この端末は位置情報に対応していません"); return; }
+  navigator.geolocation.watchPosition(onPos, (err) => {
+    if (err.code === 1) toast("位置情報の許可が必要です（ブラウザの設定から許可してください）", 5000);
+  }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+}
+function onPos(p){
+  const c = p.coords;
+  myPos = { lat: c.latitude, lng: c.longitude, acc: Math.round(c.accuracy || 0),
+            speed: c.speed != null && c.speed >= 0 ? c.speed : null,
+            heading: c.heading != null && !isNaN(c.heading) ? c.heading : null };
+  const self = group.members[uid];
+  if (self) { Object.assign(self, myPos, { updatedAt: now() }); drawMember(uid, self); renderSummary(); }
+  if (!centeredOnce && map) { centeredOnce = true; map.setCenter(myPos); map.setZoom(14); }
+  if (follow === "me" && map) map.panTo(myPos);
+  if (paused || !memberRef) return;
+
+  // 休憩系のステータスは走り出したら自動で解除（SOSは手動のみ）
+  const st = self?.status;
+  if (st && st.type !== "help" && st.lat != null && distM(st, myPos) > STATUS_CLEAR_M) {
+    update(memberRef, { status: null }); toast("走り出したので状況をクリアしました");
+  }
+  const t = Date.now(), elapsed = t - lastWrite.at;
+  const moved = lastWrite.pos ? distM(lastWrite.pos, myPos) : Infinity;
+  if ((elapsed >= POS_WRITE_MIN_MS && moved >= POS_WRITE_MIN_M) || elapsed >= HEARTBEAT_MS) {
+    lastWrite = { at: t, pos: { lat: myPos.lat, lng: myPos.lng } };
+    update(memberRef, { ...myPos, updatedAt: serverTimestamp(), online: true }).catch(() => {});
+  }
+}
+
+/* ---------- 共通ルート（Routes API） ---------- */
+async function computeRoute(start, stops, dest, opts){
+  const wp = (p) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
+  const res = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": CONFIG.GOOGLE_MAPS_API_KEY,
+               "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline" },
+    body: JSON.stringify({
+      origin: wp(start), destination: wp(dest), intermediates: stops.map(wp),
+      travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE",
+      routeModifiers: { avoidTolls: !!opts.avoidTolls, avoidHighways: !!opts.avoidHighways },
+      languageCode: "ja-JP", units: "METRIC"
+    })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j?.error?.message || `HTTP ${res.status}`);
+  const r = j.routes?.[0];
+  if (!r) throw new Error("ルートが見つかりませんでした");
+  return { poly: r.polyline.encodedPolyline, distanceM: r.distanceMeters || 0,
+           durationS: parseInt(String(r.duration || "0").replace("s", ""), 10) || 0 };
+}
+// ルートを変更して保存（全員に反映）
+async function saveRide(patch){
+  const cur = group.ride || {};
+  const next = { dest: cur.dest || null, stops: cur.stops || [], start: cur.start || null,
+                 opts: cur.opts || { avoidTolls: false, avoidHighways: false }, ...patch };
+  if (!next.dest) { toast("先に目的地を設定してください"); return false; }
+  if (!next.start) {
+    if (!myPos) { toast("現在地を取得中です。少し待ってください"); return false; }
+    next.start = { lat: myPos.lat, lng: myPos.lng, name: "出発地" };
+  }
+  if (routing) return false;
+  routing = true; toast("ルートを計算中…", 8000);
+  try {
+    const route = await computeRoute(next.start, next.stops, next.dest, next.opts);
+    await set(ref(db, `groups/${gid}/ride`), { ...next, route: { ...route, updatedAt: serverTimestamp() },
+      setBy: me.name, updatedAt: serverTimestamp() });
+    toast(`ルートを更新しました（${fmtKm(route.distanceM)}・${fmtDur(route.durationS)}）`);
+    return true;
+  } catch (e) {
+    console.error(e); toast(`ルート検索に失敗：${e.message}`, 5000); return false;
+  } finally { routing = false; }
+}
+// 経由地を今のルートの順番どおりの位置に差し込む
+function insertStop(stops, s){
+  if (!path) return [...stops, s];
+  const a = project(s)?.along ?? Infinity;
+  const arr = [...stops]; let i = arr.findIndex(x => (project(x)?.along ?? Infinity) > a);
+  if (i < 0) i = arr.length; arr.splice(i, 0, s); return arr;
+}
+
+/* ---------- 場所の検索・指定 ---------- */
+function shortAddr(r){
+  const poi = r.address_components?.find(c => c.types.includes("point_of_interest") || c.types.includes("establishment") || c.types.includes("premise"));
+  if (poi) return poi.long_name;
+  return r.formatted_address.replace(/^日本、\s*/, "").replace(/〒\d{3}-\d{4}\s*/, "");
+}
+async function reverseName(pos){
+  try { const { results } = await geocoder.geocode({ location: pos }); if (results?.[0]) return shortAddr(results[0]); } catch {}
+  return null;
+}
+function openSearch(target){
+  searchTarget = target;
+  $("searchTitle").textContent = target === "dest" ? "目的地を検索" : "経由地を検索";
+  $("inSearch").value = ""; $("results").innerHTML = "";
+  $("rideModal").classList.remove("show"); $("searchModal").classList.add("show");
+  setTimeout(() => $("inSearch").focus(), 200);
+}
+async function doSearch(){
+  const q = $("inSearch").value.trim(); if (!q) return;
+  const box = $("results"); box.innerHTML = `<p class="sub">検索中…</p>`;
+  try {
+    const opts = { address: q, region: "jp" };
+    const c = myPos || (path ? path.pts[Math.floor(path.pts.length/2)] : null);
+    if (c) opts.bounds = new google.maps.LatLngBounds({ lat: c.lat - 1.5, lng: c.lng - 1.5 }, { lat: c.lat + 1.5, lng: c.lng + 1.5 });
+    const { results } = await geocoder.geocode(opts);
+    if (!results.length) { box.innerHTML = `<p class="sub">見つかりませんでした。地図をタップして指定もできます。</p>`; return; }
+    box.innerHTML = "";
+    results.slice(0, 5).forEach(r => {
+      const pos = { lat: r.geometry.location.lat(), lng: r.geometry.location.lng() };
+      const name = shortAddr(r);
+      const b = document.createElement("button");
+      b.innerHTML = `${esc(name)}<small>${esc(r.formatted_address.replace(/^日本、\s*/, ""))}${myPos ? " ・ 直線 " + fmtKm(distM(myPos, pos)) : ""}</small>`;
+      b.onclick = () => { $("searchModal").classList.remove("show"); applyPlace(searchTarget, { ...pos, name }); };
+      box.appendChild(b);
+    });
+  } catch { box.innerHTML = `<p class="sub">検索できませんでした（Geocoding APIが有効か確認してください）。</p>`; }
+}
+async function applyPlace(target, place){
+  const cur = group.ride || {};
+  if (target === "dest") {
+    // 目的地を変えたら、出発地は「今ここ」に引き直す
+    if (!myPos) { toast("現在地を取得中です。少し待ってください"); return; }
+    await saveRide({ dest: place, start: { lat: myPos.lat, lng: myPos.lng, name: "出発地" } });
+  } else {
+    const stops = cur.stops || [];
+    if (stops.length >= MAX_STOPS) { toast(`経由地は${MAX_STOPS}か所までです`); return; }
+    await saveRide({ stops: insertStop(stops, place) });
+  }
+  map.panTo(place);
+}
+function startPick(target){
+  pick = target; $("pickText").textContent = target === "dest" ? "地図をタップして目的地を指定" : "地図をタップして経由地を指定";
+  $("pickBanner").classList.add("show"); $("searchModal").classList.remove("show"); setSheet(false);
+}
+function cancelPick(){ pick = null; $("pickBanner").classList.remove("show"); }
+async function onMapPick(latLng){
+  const target = pick; cancelPick();
+  const pos = { lat: latLng.lat(), lng: latLng.lng() };
+  const name = (await reverseName(pos)) || "地図で指定した地点";
+  applyPlace(target, { ...pos, name });
+}
+
+/* ---------- ステータス ---------- */
+function openStatus(){
+  const cur = group.members[uid]?.status?.type;
+  const g = $("sgrid"); g.innerHTML = "";
+  for (const [k, s] of Object.entries(STATUSES)) {
+    const b = document.createElement("button");
+    b.className = (s.sos ? "help" : "") + (cur === k ? " cur" : "");
+    b.innerHTML = `<span class="e">${s.e}</span>${s.label}`;
+    b.onclick = () => sendStatus(k);
+    g.appendChild(b);
+  }
+  if (cur) {
+    const r = document.createElement("button"); r.className = "resume";
+    r.innerHTML = `<span class="e">🏍</span>走行再開（状況をクリア）`;
+    r.onclick = async () => { await update(memberRef, { status: null }); $("statusModal").classList.remove("show"); toast("状況をクリアしました"); };
+    g.appendChild(r);
+  }
+  $("statusModal").classList.add("show");
+}
+async function sendStatus(type){
+  if (!myPos) { toast("現在地を取得中です"); return; }
+  if (type === "help" && !confirm("全員に「助けて！」を送りますか？")) return;
+  $("statusModal").classList.remove("show");
+  const st = { type, at: serverTimestamp(), lat: myPos.lat, lng: myPos.lng };
+  await update(memberRef, { status: st, lat: myPos.lat, lng: myPos.lng, updatedAt: serverTimestamp() });
+  toast(`「${STATUSES[type].label}」を送りました`);
+  const place = await reverseName(myPos);           // 場所名は後から追記
+  if (place && group.members[uid]?.status?.type === type) update(memberRef, { "status/place": place });
+}
+// 他メンバーの新しいステータスをバナーで通知
+function checkStatusNotifications(){
+  for (const [id, m] of Object.entries(group.members)) {
+    const st = m.status;
+    if (!st?.at) { seenStatus.delete(id); continue; }
+    if (seenStatus.get(id) === st.at) continue;
+    seenStatus.set(id, st.at);
+    if (id === uid) continue;
+    const fresh = now() - st.at < 10 * 60e3;
+    if (firstSnapshot && !(fresh && st.type === "help")) continue;
+    if (!fresh) continue;
+    showBanner(id);
+  }
+}
+function showBanner(id){
+  const m = group.members[id], st = m?.status; if (!st) return;
+  const def = STATUSES[st.type] || { e: "📣", label: st.type };
+  $("bnIc").textContent = def.e;
+  $("bnT1").textContent = `${def.label}`;
+  const rel = relText(id).plain;
+  $("bnT2").textContent = `${m.name}${rel ? " ・ " + rel : ""}`;
+  const b = $("banner"); b.classList.toggle("sos", !!def.sos); b.classList.add("show");
+  b.onclick = (e) => { if (e.target.id === "bnX") return; b.classList.remove("show"); openMember(id); };
+  clearTimeout(showBanner._t);
+  if (def.sos) { try { navigator.vibrate?.([400, 200, 400, 200, 400]); } catch {} }
+  else { try { navigator.vibrate?.(200); } catch {} showBanner._t = setTimeout(() => b.classList.remove("show"), 9000); }
+}
+$("bnX").onclick = () => $("banner").classList.remove("show");
+
+/* ---------- メンバーカード ---------- */
+async function openMember(id){
+  openMemberId = id; renderMemberCard();
+  $("memberModal").classList.add("show");
+  const m = group.members[id];
+  if (m?.lat != null && !m.status?.place) {
+    const name = await reverseName({ lat: m.lat, lng: m.lng });
+    if (name && openMemberId === id) { renderMemberCard(name); }
+  }
+}
+function renderMemberCard(placeName){
+  const id = openMemberId, m = group.members[id]; if (!m) return;
+  const st = m.status, def = st ? (STATUSES[st.type] || { e: "📣", label: st.type }) : null;
+  const ago = m.updatedAt ? fmtAgo(Math.max(0, now() - m.updatedAt)) : "-";
+  const place = st?.place || placeName || "";
+  const dirUrl = m.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${ll(m)}&travelmode=driving` : "";
+  const tel = m.phone ? `tel:${m.phone.replace(/[^\d+]/g, "")}` : "";
+  const spd = m.speed != null ? `${Math.round(m.speed * 3.6)}km/h` : "";
+  $("memberCard").innerHTML = `
+    <div class="mhead"><div class="dot" style="background:${esc(m.color)}">${esc(initial(m.name))}</div>
+      <div style="flex:1"><div class="nm">${esc(m.name)}${id === uid ? "（あなた）" : ""}</div><div class="rel">${relText(id).html}</div></div>
+      <button class="close" data-close="memberModal" style="font-size:22px;color:var(--sub)">×</button></div>
+    ${def ? `<div class="info"><div class="i">${def.e}</div><div><b>${esc(def.label)}</b><small>${fmtAgo(Math.max(0, now() - st.at))}に送信</small></div></div>` : ""}
+    <div class="info"><div class="i">📍</div><div>${esc(place || "場所を確認中…")}<small>位置の更新 ${ago}${spd && !def ? " ・ " + spd : ""}${m.online === false ? " ・ オフライン" : ""}</small></div></div>
+    ${id !== uid ? `<div class="btn2">
+      <a href="${dirUrl}" target="_blank" rel="noopener" class="${dirUrl ? "" : "dis"}">➤ 向かう</a>
+      <a href="${tel || "#"}" class="${tel ? "" : "dis"}">📞 電話</a></div>
+      ${tel ? "" : `<p class="sub" style="margin:10px 0 0;text-align:center">電話番号が登録されていません</p>`}` : ""}`;
+  $("memberCard").querySelectorAll("[data-close]").forEach(b => b.onclick = () => { $("memberModal").classList.remove("show"); openMemberId = null; });
+}
+
+/* ---------- ナビ（Googleマップアプリへ） ---------- */
+function openNav(){
+  const r = group.ride; if (!r?.dest) { toast("先に目的地を設定してください"); openRideEditor(); return; }
+  // まだ通過していない経由地だけを渡す
+  const myA = onRoute(project(group.members[uid])) ? project(group.members[uid]).along : -1;
+  const remaining = (r.stops || []).filter(s => { const a = project(s); return !a || a.along > myA + 200; });
+  let url = `https://www.google.com/maps/dir/?api=1&destination=${ll(r.dest)}&travelmode=driving&dir_action=navigate`;
+  if (remaining.length) url += `&waypoints=${encodeURIComponent(remaining.map(ll).join("|"))}`;
+  const av = [r.opts?.avoidTolls && "tolls", r.opts?.avoidHighways && "highways"].filter(Boolean);
+  if (av.length) url += `&avoid=${av.join(",")}`;
+  window.open(url, "_blank");
+}
+
+/* ---------- 描画 ---------- */
+function isStale(m){ return !m.online || !m.updatedAt || now() - m.updatedAt > STALE_MS; }
+function pinEl(id, m){
+  const el = document.createElement("div");
+  el.className = "pin" + (id === uid ? " me" : "") + (id !== uid && isStale(m) ? " stale" : "");
+  const def = m.status ? (STATUSES[m.status.type] || { e: "📣", label: "" }) : null;
+  const arrow = !def && m.heading != null && (m.speed ?? 0) > 1.5 ? `<div class="arrow" style="transform:rotate(${m.heading}deg)"></div>` : "";
+  const badge = def ? `<div class="bd">${def.e}</div>` : "";
+  let label = `<div class="lb">${esc(m.name)}</div>`;
+  if (def) label = `<div class="lb ${def.sos ? "sos" : "st"}">${esc(def.label)} ・ ${fmtAgo(Math.max(0, now() - m.status.at))}</div>`;
+  else if (id !== uid) {
+    // 動画と同じく「+470m（前）／−350m（後ろ）」を名前と並べて表示
+    const r = relText(id).plain;
+    const short = r.endsWith(" 前") ? "+" + r.slice(0, -2) : r.endsWith(" 後ろ") ? "−" + r.slice(0, -3) : "";
+    label = `<div class="lb">${esc(m.name)}${short ? " " + esc(short) : ""}</div>`;
+  }
+  el.innerHTML = `<div class="c" style="background:${esc(m.color)}">${esc(initial(m.name))}${arrow}${badge}</div>${label}`;
+  return el;
+}
+function drawMember(id, m){
+  if (m.lat == null || !map) return;
+  let mk = markers.get(id);
+  if (!mk) {
+    mk = new AdvMarker({ map, position: { lat: m.lat, lng: m.lng }, content: pinEl(id, m), zIndex: id === uid ? 1000 : (m.status ? 500 : 100) });
+    mk.addListener("click", () => openMember(id));
+    markers.set(id, mk);
+  } else { mk.position = { lat: m.lat, lng: m.lng }; mk.content = pinEl(id, m); mk.zIndex = id === uid ? 1000 : (m.status ? 500 : 100); }
+}
+function drawRide(){
+  const r = group.ride;
+  // ルート線
+  if (path) {
+    const p = path.pts;
+    if (!routeLine) {
+      routeCasing = new google.maps.Polyline({ map, path: p, strokeColor: "#0b3d91", strokeWeight: 10, strokeOpacity: .9, zIndex: 1 });
+      routeLine = new google.maps.Polyline({ map, path: p, strokeColor: "#3d8bff", strokeWeight: 6, strokeOpacity: 1, zIndex: 2 });
+      routeLine._k = path.key;
+    } else if (routeLine._k !== path.key) { routeLine.setPath(p); routeCasing.setPath(p); routeLine._k = path.key; }
+  } else if (routeLine) { routeLine.setMap(null); routeCasing.setMap(null); routeLine = routeCasing = null; }
+  // 目的地
+  if (r?.dest) {
+    if (!goalMarker) { const el = document.createElement("div"); el.className = "goal"; el.textContent = "🏁";
+      goalMarker = new AdvMarker({ map, position: r.dest, content: el, zIndex: 900, title: r.dest.name }); }
+    else goalMarker.position = { lat: r.dest.lat, lng: r.dest.lng };
+  } else if (goalMarker) { goalMarker.map = null; goalMarker = null; }
+  // 出発地
+  if (r?.start && path) {
+    if (!startMarker) { const el = document.createElement("div"); el.className = "sdot";
+      startMarker = new AdvMarker({ map, position: r.start, content: el, zIndex: 5 }); }
+    else startMarker.position = { lat: r.start.lat, lng: r.start.lng };
+  } else if (startMarker) { startMarker.map = null; startMarker = null; }
+  // 経由地
+  stopMarkers.splice(0).forEach(m => m.map = null);
+  (r?.stops || []).forEach((s, i) => {
+    const el = document.createElement("div"); el.className = "snum"; el.textContent = i + 1;
+    stopMarkers.push(new AdvMarker({ map, position: { lat: s.lat, lng: s.lng }, content: el, zIndex: 800, title: s.name }));
+  });
+}
+function renderSummary(){
+  const r = group.ride;
+  if (!r?.dest) { $("sumMain").textContent = "目的地が未設定"; $("sumMain").style.color = "var(--sub)";
+    $("sumSub").textContent = "シートを開いて「編集」から設定"; return; }
+  $("sumMain").style.color = "";
+  const pr = project(group.members[uid]);
+  const tot = r.route?.distanceM || path?.total || 0, dur = r.route?.durationS || 0;
+  if (pr && onRoute(pr)) {
+    const remain = Math.max(0, path.total - pr.along);
+    if (remain < ARRIVE_M && distM(group.members[uid], r.dest) < ARRIVE_M * 2) {
+      $("sumMain").textContent = "🏁 到着！"; $("sumSub").textContent = r.dest.name; return;
+    }
+    const remS = dur * (remain / path.total);
+    $("sumMain").textContent = `${fmtDur(remS)}`;
+    $("sumSub").textContent = `${fmtKm(remain)} ・ ${clock(remS)}着 ・ ${r.dest.name}`;
+  } else {
+    $("sumMain").textContent = r.dest.name;
+    $("sumSub").textContent = pr ? `ルート外（${fmtKm(pr.off)}離れています）・全行程 ${fmtKm(tot)}` : `全行程 ${fmtKm(tot)} ・ ${fmtDur(dur)}`;
+  }
+}
+function renderRideBox(){
+  const r = group.ride;
+  if (!r?.dest) { $("rideBox").innerHTML = `<div class="stop"><span class="nm" style="color:var(--sub)">目的地が未設定です</span></div>`; return; }
+  const rows = (r.stops || []).map((s, i) => `<div class="stop"><span class="no">${i+1}</span><span class="nm">${esc(s.name)}</span></div>`);
+  rows.push(`<div class="stop"><span class="no" style="background:none;font-size:16px">🏁</span><span class="nm"><b>${esc(r.dest.name)}</b></span></div>`);
+  const by = r.setBy ? `<div style="font-size:11px;color:var(--sub);padding:4px 0 6px">${esc(r.setBy)}が設定 ・ ${fmtKm(r.route?.distanceM || 0)} ・ ${fmtDur(r.route?.durationS || 0)}</div>` : "";
+  $("rideBox").innerHTML = rows.join("") + by;
+}
+function renderList(){
+  const mem = group.members;
+  // ルート上の先頭から順に並べる（隊列の順）
+  const ids = Object.keys(mem).sort((a, b) => {
+    const pa = project(mem[a]), pb = project(mem[b]);
+    const va = onRoute(pa) ? pa.along : -1, vb = onRoute(pb) ? pb.along : -1;
+    return vb - va || (mem[a].name || "").localeCompare(mem[b].name || "");
+  });
+  $("memCount").textContent = `メンバー ${ids.length}人`;
+  $("list").innerHTML = ids.map(id => {
+    const m = mem[id], stale = id !== uid && isStale(m);
+    const def = m.status ? (STATUSES[m.status.type] || { e: "📣", label: m.status.type }) : null;
+    const parts = [relText(id).html];
+    if (def) parts.push(`<span class="${def.sos ? "sos" : "sts"}">${def.e} ${esc(def.label)}</span>`);
+    if (stale && m.lat != null) parts.push(m.online ? "電波なし?" : "オフライン");
+    if (id !== uid && m.updatedAt) parts.push(fmtAgo(Math.max(0, now() - m.updatedAt)));
+    const dirUrl = m.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${ll(m)}&travelmode=driving` : "";
+    const tel = m.phone ? `tel:${m.phone.replace(/[^\d+]/g, "")}` : "";
+    const acts = id === uid ? "" : `
+      <a class="act" href="${tel || "#"}" ${tel ? "" : 'style="opacity:.25;pointer-events:none"'} onclick="event.stopPropagation()">📞</a>
+      <a class="act" href="${dirUrl || "#"}" target="_blank" rel="noopener" ${dirUrl ? "" : 'style="opacity:.25;pointer-events:none"'} onclick="event.stopPropagation()" style="color:var(--blue)">➤</a>`;
+    return `<div class="row${stale ? " stale" : ""}" data-id="${esc(id)}">
+      <div class="dot" style="background:${esc(m.color)}">${esc(initial(m.name))}${def ? `<span class="bd">${def.e}</span>` : ""}</div>
+      <div class="main"><div class="nm">${esc(m.name)}</div><div class="st">${parts.filter(Boolean).join(" ・ ")}</div></div>${acts}</div>`;
+  }).join("");
+  $("list").querySelectorAll(".row").forEach(r => r.onclick = () => openMember(r.dataset.id));
+}
+function render(){
+  if (!map) return;
+  $("groupName").textContent = group.meta.name || "マスツー";
+  drawRide();
+  for (const [id, m] of Object.entries(group.members)) drawMember(id, m);
+  for (const [id, mk] of markers) if (!group.members[id]) { mk.map = null; markers.delete(id); }
+  renderSummary(); renderRideBox(); renderList();
+  if (openMemberId && $("memberModal").classList.contains("show")) renderMemberCard();
+  if ($("rideModal").classList.contains("show")) renderRideEditor();
+}
+
+/* ---------- ルート編集画面 ---------- */
+function openRideEditor(){ renderRideEditor(); $("rideModal").classList.add("show"); }
+function renderRideEditor(){
+  const r = group.ride || {};
+  const stops = r.stops || [];
+  let html = `<div id="rideBox2" style="background:var(--panel2);border-radius:12px;padding:6px 12px">`;
+  html += `<div class="stop"><span class="sdot" style="transform:none;flex:none;margin:0 4px"></span><span class="nm" style="color:var(--sub)">${r.start ? "出発地（目的地を設定した人の位置）" : "出発地：あなたの現在地"}</span></div>`;
+  stops.forEach((s, i) => { html += `<div class="stop"><span class="no">${i+1}</span><span class="nm">${esc(s.name)}</span><button class="rm" data-rm="${i}">✕</button></div>`; });
+  html += `<div class="stop"><span class="no" style="background:none;font-size:16px">🏁</span><span class="nm">${r.dest ? `<b>${esc(r.dest.name)}</b>` : `<span style="color:var(--sub)">目的地が未設定</span>`}</span></div></div>`;
+  $("rideEdit").innerHTML = html;
+  $("rideEdit").querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+    const i = +b.dataset.rm; const s = [...stops]; s.splice(i, 1); await saveRide({ stops: s });
+  });
+  $("btnAddDest").textContent = r.dest ? "🏁 目的地を変更" : "🏁 目的地を設定";
+  $("btnAddStop").style.display = r.dest ? "" : "none";
+  $("btnFromHere").style.display = r.dest ? "" : "none";
+  $("btnClearRide").style.display = r.dest ? "" : "none";
+  $("swTolls").classList.toggle("on", !!r.opts?.avoidTolls);
+  $("swHighways").classList.toggle("on", !!r.opts?.avoidHighways);
+}
+async function toggleOpt(key, btn){
+  const r = group.ride;
+  const opts = { ...(r?.opts || { avoidTolls: false, avoidHighways: false }) };
+  opts[key] = !opts[key];
+  if (!r?.dest) { btn.classList.toggle("on", opts[key]); group.ride = { ...(r || {}), opts }; return; }
+  btn.classList.toggle("on", opts[key]);
+  const ok = await saveRide({ opts }); if (!ok) btn.classList.toggle("on", !opts[key]);
+}
+
+/* ---------- 招待 / 画面ON ---------- */
+async function invite(){
+  const url = `${location.origin}${location.pathname}?g=${gid}`;
+  const r = group.ride;
+  const text = `一緒に走ろう！「${group.meta.name || "マスツー"}」${r?.dest ? "→ " + r.dest.name : ""}\nリンクから参加してね`;
+  try { if (navigator.share) { await navigator.share({ title: "マスツー Ride Together", text, url }); return; } }
+  catch (e) { if (e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast("招待リンクをコピーしました"); }
+  catch { prompt("このリンクを仲間に送ってください", url); }
+}
+async function setWake(on){
+  wakeWanted = on;
+  try {
+    if (on) { wakeLock = await navigator.wakeLock.request("screen"); toast("画面をつけたままにします"); }
+    else { await wakeLock?.release(); wakeLock = null; toast("画面ONの維持を解除しました"); }
+  } catch { if (on) toast("この端末では画面ONの維持が使えません"); wakeWanted = false; }
+  $("btnWake").classList.toggle("on", wakeWanted);
+}
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible" && wakeWanted) { try { wakeLock = await navigator.wakeLock.request("screen"); } catch {} }
+});
+
+/* ---------- UI配線 ---------- */
+function setSheet(open){ $("sheet").classList.toggle("open", open); requestAnimationFrame(layoutFab); }
+function layoutFab(){ $("fab").style.bottom = `${$("sheet").getBoundingClientRect().height + 12}px`; }
+$("grab").onclick = () => setSheet(!$("sheet").classList.contains("open"));
+$("summary").querySelector(".txt").onclick = () => setSheet(!$("sheet").classList.contains("open"));
+$("btnMembers").onclick = () => setSheet(!$("sheet").classList.contains("open"));
+$("btnStatus").onclick = openStatus;
+$("btnNav").onclick = openNav;
+$("btnEditRide").onclick = openRideEditor;
+$("btnAddDest").onclick = () => openSearch("dest");
+$("btnAddStop").onclick = () => openSearch("stop");
+$("btnFromHere").onclick = async () => {
+  if (!myPos) { toast("現在地を取得中です"); return; }
+  if (await saveRide({ start: { lat: myPos.lat, lng: myPos.lng, name: "出発地" } })) $("rideModal").classList.remove("show");
+};
+$("btnClearRide").onclick = async () => {
+  if (!confirm("ルートを削除しますか？（全員のルートが消えます）")) return;
+  await remove(ref(db, `groups/${gid}/ride`)); $("rideModal").classList.remove("show");
+};
+$("swTolls").onclick = () => toggleOpt("avoidTolls", $("swTolls"));
+$("swHighways").onclick = () => toggleOpt("avoidHighways", $("swHighways"));
+$("inSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
+$("btnPickOnMap").onclick = () => startPick(searchTarget);
+$("btnPickCancel").onclick = cancelPick;
+$("btnMe").onclick = () => { follow = "me"; if (myPos) { map.panTo(myPos); if (map.getZoom() < 14) map.setZoom(14); } else toast("現在地を取得中…"); };
+$("btnFitAll").onclick = () => {
+  const b = new google.maps.LatLngBounds(); let n = 0;
+  for (const m of Object.values(group.members)) if (m.lat != null) { b.extend({ lat: m.lat, lng: m.lng }); n++; }
+  if (group.ride?.dest) { b.extend(group.ride.dest); n++; }
+  if (!n) return; follow = null;
+  if (n === 1) map.panTo(b.getCenter()); else map.fitBounds(b, { top: 90, bottom: 200, left: 40, right: 70 });
+};
+$("btnInvite").onclick = invite;
+$("btnWake").onclick = () => setWake(!wakeWanted);
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => $(b.dataset.close).classList.remove("show"));
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", (e) => { if (e.target === m && m.id !== "joinModal") { m.classList.remove("show"); if (m.id === "memberModal") openMemberId = null; } }));
+
+let tmpColor2 = me.color;
+$("btnSettings").onclick = () => {
+  $("swPause").classList.toggle("on", paused);
+  $("inRename").value = me.name; $("inPhone2").value = me.phone || ""; tmpColor2 = me.color;
+  buildColorPicker($("colorPick2"), me.color, c => tmpColor2 = c);
+  $("settingsModal").classList.add("show");
+};
+$("swPause").onclick = () => $("swPause").classList.toggle("on");
+$("btnSaveSettings").onclick = async () => {
+  const wasPaused = paused; paused = $("swPause").classList.contains("on");
+  me = { name: $("inRename").value.trim() || me.name, phone: $("inPhone2").value.trim(), color: tmpColor2 };
+  store.set("name", me.name); store.set("phone", me.phone); store.set("color", me.color);
+  const patch = { name: me.name, phone: me.phone || null, color: me.color };
+  if (paused && !wasPaused) patch.online = false;
+  if (!paused && wasPaused) { patch.online = true; lastWrite.at = 0; }
+  await update(memberRef, patch);
+  $("settingsModal").classList.remove("show");
+  toast(paused ? "位置の共有を停止中です" : "保存しました");
+};
+$("btnLeave").onclick = async () => {
+  if (!confirm("ライドから抜けますか？あなたの位置は共有されなくなります。")) return;
+  await onDisconnect(memberRef).cancel();
+  const r = memberRef; memberRef = null; await remove(r);
+  location.href = location.pathname;
+};
+window.addEventListener("resize", layoutFab);
+
+/* ---------- 起動 ---------- */
+(async () => {
+  try { await Promise.all([initMap(), initFirebase()]); }
+  catch (e) {
+    console.error(e);
+    fatal(`<h2>起動できませんでした</h2><p>通信状況と、FirebaseやGoogleマップの設定を確認してください。</p><p><code>${esc(e.message || e)}</code></p>`);
+    return;
+  }
+  layoutFab();
+  showJoin();
+})();
+</script>
+</body>
+</html>
