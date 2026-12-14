@@ -596,7 +596,7 @@ function insertStop(stops, s){
 
 /* ---------- 場所の検索・指定 ---------- */
 function shortAddr(r){
-  const poi = r.address_components?.find(c => c.types.includes("point_of_interest") || c.types.includes("establishment") || c.types.includes("premise"));
+  const poi = r.address_components?.find(c => c.types.includes("point_of_interest") || c.types.includes("establishment"));
   if (poi) return poi.long_name;
   return r.formatted_address.replace(/^日本、\s*/, "").replace(/〒\d{3}-\d{4}\s*/, "");
 }
@@ -623,7 +623,9 @@ async function doSearch(){
     box.innerHTML = "";
     results.slice(0, 5).forEach(r => {
       const pos = { lat: r.geometry.location.lat(), lng: r.geometry.location.lng() };
-      const name = shortAddr(r);
+      // 施設名が取れないときは、検索した言葉をそのまま名前にする（住所は下に表示）
+      const hasPoi = r.address_components?.some(c => c.types.includes("point_of_interest") || c.types.includes("establishment"));
+      const name = hasPoi ? shortAddr(r) : q;
       const b = document.createElement("button");
       b.innerHTML = `${esc(name)}<small>${esc(r.formatted_address.replace(/^日本、\s*/, ""))}${myPos ? " ・ 直線 " + fmtKm(distM(myPos, pos)) : ""}</small>`;
       b.onclick = () => { $("searchModal").classList.remove("show"); applyPlace(searchTarget, { ...pos, name }); };
